@@ -27,8 +27,8 @@
     <h3>會員註冊 / 登入</h3>
     <input type="email" id="email" placeholder="電子郵件 (Email)">
     <input type="password" id="password" placeholder="密碼 (至少6位數)">
-    <button class="btn" onclick="handleSignUp()">立即註冊</button>
-    <p style="font-size: 0.8rem; color: #666;">註冊後即可看到專屬團購價</p>
+    <button class="btn" onclick="handleSignUp()">立即註冊並訂購鮮乳</button>
+    <p style="font-size: 0.8rem; color: #666;">註冊後資料將同步至團購試算表</p>
 </div>
 
 <div class="container">
@@ -47,11 +47,9 @@
 
 <!-- Firebase 核心邏輯 -->
 <script type="module">
-    // 引入 Firebase 模組
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
     import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
-    // 這裡已經填入你圖片中的金鑰資訊
     const firebaseConfig = {
         apiKey: "AIzaSyBqFoOUTr2U7vHfsWkjVyt7i6VJPNem4Lss",
         authDomain: "milk-yakult-group-buy.firebaseapp.com",
@@ -66,7 +64,10 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth();
 
-    // 註冊函數
+    // 你的專屬試算表網址
+    const scriptURL = 'https://script.google.com/macros/s/AKfycby7iddAPQuv3W8JsWjf7ZBKKfu3eGc-dw3avzsJmpIoHtcJBP0AuvaKx-5dcNBCPgbe/exec';
+
+    // 註冊並同步資料函數
     window.handleSignUp = () => {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
@@ -76,11 +77,33 @@
             return;
         }
 
+        // 1. 先執行 Firebase 註冊
         createUserWithEmailAndPassword(auth, email, password)
             .then((userCredential) => {
-                alert("恭喜註冊成功！可以開始團購了。");
-                document.getElementById('user-status').innerText = "已登入：" + userCredential.user.email;
-                document.getElementById('auth-box').innerHTML = "<h3>歡迎回來！</h3><p>您已具備團購資格。</p>";
+                const userEmail = userCredential.user.email;
+                
+                // 顯示註冊成功
+                alert("恭喜註冊成功！資料同步中...");
+                document.getElementById('user-status').innerText = "已登入：" + userEmail;
+                document.getElementById('auth-box').innerHTML = "<h3>歡迎加入團購！</h3><p>您的訂單已傳送至試算表。</p>";
+
+                // 2. 註冊成功後，自動將資料傳送到 Google 試算表
+                const orderData = {
+                    email: userEmail,
+                    product: "鮮乳",
+                    quantity: 1
+                };
+
+                fetch(scriptURL, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    cache: 'no-cache',
+                    body: JSON.stringify(orderData)
+                })
+                .then(() => {
+                    console.log("資料已成功傳送到試算表！");
+                })
+                .catch(error => console.error('試算表連線錯誤：', error));
             })
             .catch((error) => {
                 alert("錯誤：" + error.message);
